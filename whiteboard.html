@@ -1,0 +1,2352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SketchFlow — Online Whiteboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #161a22;
+    --surface2: #1e2330;
+    --surface3: #252c3d;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #eef0f5;
+    --text2: #8b92a8;
+    --text3: #545d78;
+    --accent: #5b7efa;
+    --accent2: #7c95fb;
+    --accent-glow: rgba(91,126,250,0.25);
+    --green: #3ecf8e;
+    --orange: #f77f4e;
+    --red: #f45b5b;
+    --purple: #a78bfa;
+    --yellow: #fbbf24;
+    --canvas-bg: #f5f4f0;
+    --toolbar-h: 56px;
+    --panel-w: 280px;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --shadow: 0 4px 20px rgba(0,0,0,0.4);
+    --shadow-sm: 0 2px 8px rgba(0,0,0,0.3);
+    --font: 'DM Sans', sans-serif;
+    --mono: 'JetBrains Mono', monospace;
+  }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+  }
+
+  /* ── TOPBAR ── */
+  #topbar {
+    height: var(--toolbar-h);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 12px;
+    z-index: 100;
+    flex-shrink: 0;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: -0.3px;
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .logo-icon {
+    width: 28px;
+    height: 28px;
+    background: linear-gradient(135deg, var(--accent), var(--purple));
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+  }
+
+  .board-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 4px 8px;
+    cursor: pointer;
+    outline: none;
+    transition: background 0.2s;
+    font-family: var(--font);
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .board-name:hover, .board-name:focus {
+    background: var(--surface2);
+  }
+
+  .sep { width: 1px; height: 22px; background: var(--border2); margin: 0 4px; }
+
+  #topbar .spacer { flex: 1; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 500;
+    font-family: var(--font);
+    cursor: pointer;
+    border: 1px solid var(--border2);
+    background: var(--surface2);
+    color: var(--text);
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .btn:hover { background: var(--surface3); border-color: var(--border2); }
+  .btn:active { transform: scale(0.97); }
+  .btn.primary { background: var(--accent); border-color: transparent; color: #fff; }
+  .btn.primary:hover { background: var(--accent2); }
+  .btn.danger { background: rgba(244,91,91,0.15); border-color: rgba(244,91,91,0.3); color: var(--red); }
+  .btn.success { background: rgba(62,207,142,0.15); border-color: rgba(62,207,142,0.3); color: var(--green); }
+  .btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+  .btn-icon { width: 32px; height: 32px; padding: 0; border-radius: var(--radius-sm); display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; background: transparent; cursor: pointer; color: var(--text2); transition: all 0.15s; }
+  .btn-icon:hover { background: var(--surface2); color: var(--text); border-color: var(--border); }
+  .btn-icon.active { background: var(--accent-glow); color: var(--accent); border-color: var(--accent); }
+  .btn-icon svg { width: 16px; height: 16px; }
+
+  /* ── ONLINE USERS ── */
+  .users-row { display: flex; align-items: center; gap: -4px; }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--surface); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #fff; margin-left: -6px; cursor: pointer; transition: transform 0.15s; flex-shrink: 0; }
+  .avatar:first-child { margin-left: 0; }
+  .avatar:hover { transform: scale(1.1); z-index: 2; }
+
+  /* ── MAIN AREA ── */
+  #main { flex: 1; display: flex; overflow: hidden; position: relative; }
+
+  /* ── LEFT TOOLBAR ── */
+  #toolbar {
+    width: 52px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px 0;
+    gap: 4px;
+    z-index: 50;
+    overflow-y: auto;
+    flex-shrink: 0;
+  }
+
+  .tool-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text2);
+    transition: all 0.15s;
+    position: relative;
+  }
+
+  .tool-btn:hover { background: var(--surface2); color: var(--text); }
+  .tool-btn.active { background: var(--accent-glow); color: var(--accent); border-color: rgba(91,126,250,0.4); }
+  .tool-btn svg { width: 18px; height: 18px; }
+
+  .tool-sep { width: 28px; height: 1px; background: var(--border); margin: 4px 0; }
+
+  .tool-tip {
+    position: absolute;
+    left: calc(100% + 10px);
+    top: 50%;
+    transform: translateY(-50%);
+    background: var(--surface3);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-size: 12px;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    z-index: 999;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .tool-btn:hover .tool-tip { opacity: 1; }
+
+  /* ── CANVAS ── */
+  #canvas-wrap {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+    background: var(--canvas-bg);
+    background-image:
+      radial-gradient(circle, #c5c3bb 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  #canvas-wrap.dark-canvas {
+    background: #1a1d25;
+    background-image: radial-gradient(circle, #2a2f3d 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  #whiteboard { position: absolute; top: 0; left: 0; cursor: crosshair; touch-action: none; }
+  #whiteboard.tool-select { cursor: default; }
+  #whiteboard.tool-hand { cursor: grab; }
+  #whiteboard.tool-hand.panning { cursor: grabbing; }
+  #whiteboard.tool-text { cursor: text; }
+  #whiteboard.tool-eraser { cursor: none; }
+
+  /* ── SELECTION BOX ── */
+  #selection-box {
+    position: absolute;
+    border: 1.5px dashed var(--accent);
+    background: rgba(91,126,250,0.06);
+    pointer-events: none;
+    display: none;
+    border-radius: 2px;
+  }
+
+  /* ── TEXT EDITOR ── */
+  #text-editor {
+    position: absolute;
+    display: none;
+    min-width: 100px;
+    min-height: 28px;
+    border: 1.5px dashed var(--accent);
+    background: transparent;
+    outline: none;
+    font-family: var(--font);
+    font-size: 18px;
+    color: #222;
+    resize: none;
+    padding: 2px 4px;
+    z-index: 10;
+    overflow: hidden;
+    white-space: pre;
+    border-radius: 2px;
+  }
+
+  /* ── ERASER CURSOR ── */
+  #eraser-cursor {
+    position: fixed;
+    border: 2px solid var(--red);
+    border-radius: 50%;
+    pointer-events: none;
+    display: none;
+    transform: translate(-50%, -50%);
+    z-index: 1000;
+    opacity: 0.7;
+  }
+
+  /* ── RIGHT PANEL ── */
+  #right-panel {
+    width: var(--panel-w);
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    z-index: 50;
+    transition: transform 0.3s, width 0.3s;
+    overflow: hidden;
+  }
+
+  #right-panel.collapsed { width: 0; transform: translateX(100%); }
+
+  .panel-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .panel-tab {
+    flex: 1;
+    padding: 12px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text2);
+    cursor: pointer;
+    text-align: center;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+    letter-spacing: 0.3px;
+  }
+
+  .panel-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .panel-tab:hover:not(.active) { color: var(--text); background: var(--surface2); }
+
+  .panel-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: none;
+  }
+
+  .panel-content.active { display: block; }
+  .panel-content::-webkit-scrollbar { width: 4px; }
+  .panel-content::-webkit-scrollbar-track { background: transparent; }
+  .panel-content::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+  /* ── PROPERTIES PANEL ── */
+  .prop-group { margin-bottom: 20px; }
+  .prop-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px; font-weight: 600; }
+
+  .color-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+  .color-dot {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: transform 0.15s, border-color 0.15s;
+  }
+  .color-dot:hover { transform: scale(1.15); }
+  .color-dot.selected { border-color: #fff; box-shadow: 0 0 0 3px var(--accent-glow); }
+
+  .custom-color {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px dashed var(--border2);
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text3);
+    font-size: 14px;
+    transition: all 0.15s;
+  }
+  .custom-color:hover { border-color: var(--accent); color: var(--accent); }
+
+  .slider-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .slider-label { font-size: 12px; color: var(--text2); width: 60px; flex-shrink: 0; }
+  .slider-val { font-size: 12px; color: var(--text); width: 32px; text-align: right; font-family: var(--mono); flex-shrink: 0; }
+  input[type=range] { flex: 1; -webkit-appearance: none; height: 4px; background: var(--surface3); border-radius: 2px; outline: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); cursor: pointer; border: none; }
+
+  .font-select, .select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    padding: 7px 10px;
+    font-size: 13px;
+    font-family: var(--font);
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.15s;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5z' fill='%238b92a8'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    padding-right: 28px;
+  }
+  .font-select:hover, .select:hover { border-color: var(--border2); }
+  .font-select:focus, .select:focus { border-color: var(--accent); }
+
+  .style-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .style-btn { padding: 5px 10px; background: var(--surface2); border: 1px solid var(--border); color: var(--text2); border-radius: var(--radius-sm); font-size: 12px; cursor: pointer; transition: all 0.15s; font-family: var(--font); }
+  .style-btn:hover { border-color: var(--border2); color: var(--text); }
+  .style-btn.active { background: var(--accent-glow); border-color: rgba(91,126,250,0.5); color: var(--accent); }
+
+  .stroke-styles { display: flex; gap: 6px; }
+  .stroke-style { width: 48px; height: 28px; display: flex; align-items: center; justify-content: center; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; transition: all 0.15s; }
+  .stroke-style:hover { border-color: var(--border2); }
+  .stroke-style.active { border-color: var(--accent); background: var(--accent-glow); }
+  .stroke-style svg { width: 36px; height: 12px; }
+
+  /* ── COMMENTS PANEL ── */
+  .comment-item {
+    background: var(--surface2);
+    border-radius: var(--radius);
+    padding: 12px;
+    margin-bottom: 10px;
+    border: 1px solid var(--border);
+    transition: border-color 0.15s;
+  }
+  .comment-item:hover { border-color: var(--border2); }
+  .comment-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .comment-avatar { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; color: #fff; flex-shrink: 0; }
+  .comment-meta { flex: 1; }
+  .comment-name { font-size: 13px; font-weight: 500; }
+  .comment-time { font-size: 11px; color: var(--text3); }
+  .comment-text { font-size: 13px; color: var(--text2); line-height: 1.5; }
+  .comment-input-row { display: flex; gap: 8px; margin-top: 16px; }
+  .comment-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+    font-size: 13px;
+    font-family: var(--font);
+    outline: none;
+    resize: none;
+    line-height: 1.4;
+    transition: border-color 0.15s;
+  }
+  .comment-input:focus { border-color: var(--accent); }
+  .comment-actions { display: flex; gap: 6px; margin-top: 6px; }
+  .comment-del { font-size: 11px; color: var(--red); cursor: pointer; opacity: 0.7; }
+  .comment-del:hover { opacity: 1; }
+
+  /* ── SHARE PANEL ── */
+  .share-section { margin-bottom: 20px; }
+  .share-link-row { display: flex; gap: 6px; }
+  .share-link-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+    font-size: 12px;
+    font-family: var(--mono);
+    outline: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .perm-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .perm-row:last-child { border-bottom: none; }
+  .perm-name { font-size: 13px; }
+  .perm-role { font-size: 12px; color: var(--text2); }
+  .toggle { width: 36px; height: 20px; background: var(--surface3); border-radius: 10px; position: relative; cursor: pointer; transition: background 0.2s; border: none; }
+  .toggle.on { background: var(--accent); }
+  .toggle::after { content: ''; position: absolute; width: 14px; height: 14px; background: #fff; border-radius: 50%; top: 3px; left: 3px; transition: left 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+  .toggle.on::after { left: 19px; }
+
+  .invite-row { display: flex; gap: 6px; }
+  .invite-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+    font-size: 13px;
+    font-family: var(--font);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .invite-input:focus { border-color: var(--accent); }
+
+  /* ── HISTORY PANEL ── */
+  .history-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .history-icon { width: 28px; height: 28px; background: var(--surface2); border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px; }
+  .history-icon svg { width: 14px; height: 14px; color: var(--text3); }
+  .history-desc { font-size: 12px; color: var(--text2); line-height: 1.5; }
+  .history-time { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  /* ── STATUS BAR ── */
+  #statusbar {
+    height: 28px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    gap: 16px;
+    font-size: 11px;
+    color: var(--text3);
+    flex-shrink: 0;
+    font-family: var(--mono);
+  }
+
+  #statusbar span { display: flex; align-items: center; gap: 4px; }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+
+  /* ── ZOOM CONTROLS ── */
+  #zoom-controls {
+    position: absolute;
+    bottom: 12px;
+    right: 12px;
+    display: flex;
+    gap: 4px;
+    z-index: 50;
+    background: var(--surface);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    padding: 4px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .zoom-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: var(--text2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-family: var(--font);
+    transition: all 0.15s;
+  }
+  .zoom-btn:hover { background: var(--surface2); color: var(--text); }
+  #zoom-level { font-size: 11px; font-family: var(--mono); color: var(--text2); padding: 0 6px; display: flex; align-items: center; min-width: 38px; justify-content: center; }
+
+  /* ── MINI MAP ── */
+  #minimap {
+    position: absolute;
+    bottom: 52px;
+    right: 12px;
+    width: 140px;
+    height: 90px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    z-index: 50;
+    box-shadow: var(--shadow-sm);
+  }
+  #minimap canvas { width: 100%; height: 100%; display: block; }
+
+  /* ── AUTH MODAL ── */
+  #auth-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    backdrop-filter: blur(8px);
+  }
+
+  .auth-card {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 16px;
+    padding: 40px 36px;
+    width: 380px;
+    max-width: 90vw;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+    animation: modal-in 0.3s ease;
+  }
+
+  @keyframes modal-in { from { transform: scale(0.95) translateY(10px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+
+  .auth-logo { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
+  .auth-logo-icon { width: 40px; height: 40px; background: linear-gradient(135deg, var(--accent), var(--purple)); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+  .auth-title { font-size: 22px; font-weight: 600; letter-spacing: -0.5px; }
+  .auth-sub { font-size: 14px; color: var(--text2); margin-top: 4px; }
+  .auth-tabs { display: flex; background: var(--surface2); border-radius: var(--radius-sm); padding: 4px; margin-bottom: 24px; }
+  .auth-tab { flex: 1; text-align: center; padding: 7px; font-size: 13px; font-weight: 500; cursor: pointer; border-radius: calc(var(--radius-sm) - 2px); transition: all 0.2s; color: var(--text2); }
+  .auth-tab.active { background: var(--surface3); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
+  .form-field { margin-bottom: 14px; }
+  .form-field label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 6px; font-weight: 500; }
+  .form-field input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    font-size: 14px;
+    font-family: var(--font);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .form-field input:focus { border-color: var(--accent); }
+  .auth-error { font-size: 12px; color: var(--red); background: rgba(244,91,91,0.1); border: 1px solid rgba(244,91,91,0.2); border-radius: var(--radius-sm); padding: 8px 10px; margin-bottom: 12px; display: none; }
+
+  /* ── EXPORT MODAL ── */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 900;
+    backdrop-filter: blur(4px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 16px;
+    padding: 28px;
+    width: 440px;
+    max-width: 90vw;
+    box-shadow: var(--shadow);
+    transform: scale(0.97) translateY(8px);
+    transition: transform 0.2s;
+  }
+  .modal-overlay.open .modal { transform: scale(1) translateY(0); }
+  .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .modal-title { font-size: 16px; font-weight: 600; }
+
+  .export-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+  .export-opt {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .export-opt:hover { border-color: var(--accent); background: var(--accent-glow); }
+  .export-opt.selected { border-color: var(--accent); background: var(--accent-glow); }
+  .export-opt-icon { font-size: 24px; margin-bottom: 6px; }
+  .export-opt-label { font-size: 13px; font-weight: 500; }
+  .export-opt-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  /* ── FLOATING COMMENT PIN ── */
+  .comment-pin {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    z-index: 20;
+    transition: transform 0.15s;
+    border: 2px solid rgba(255,255,255,0.3);
+  }
+  .comment-pin:hover { transform: rotate(-45deg) scale(1.15); }
+  .comment-pin span { transform: rotate(45deg); font-size: 12px; font-weight: 700; color: #fff; }
+
+  /* ── NOTIFICATIONS ── */
+  #toast {
+    position: fixed;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--surface3);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    padding: 10px 18px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    z-index: 9999;
+    transition: transform 0.3s ease;
+    box-shadow: var(--shadow);
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ── SHAPES POPUP ── */
+  .popup {
+    position: absolute;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    padding: 8px;
+    z-index: 200;
+    box-shadow: var(--shadow);
+    display: none;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  .popup.open { display: grid; }
+  .popup-btn { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); cursor: pointer; background: transparent; border: 1px solid transparent; color: var(--text2); transition: all 0.15s; }
+  .popup-btn:hover { background: var(--surface2); color: var(--text); border-color: var(--border); }
+  .popup-btn.active { background: var(--accent-glow); color: var(--accent); border-color: rgba(91,126,250,0.4); }
+  .popup-btn svg { width: 18px; height: 18px; }
+
+  /* responsive */
+  @media (max-width: 768px) {
+    #right-panel { position: absolute; right: 0; top: 0; bottom: 0; z-index: 200; box-shadow: var(--shadow); }
+    .board-name { max-width: 100px; }
+    #minimap { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- AUTH OVERLAY -->
+<div id="auth-overlay">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="auth-logo-icon">✏️</div>
+      <div>
+        <div class="auth-title">SketchFlow</div>
+        <div class="auth-sub">Collaborative Whiteboard</div>
+      </div>
+    </div>
+    <div class="auth-tabs">
+      <div class="auth-tab active" onclick="switchAuthTab('login')">Sign In</div>
+      <div class="auth-tab" onclick="switchAuthTab('register')">Create Account</div>
+    </div>
+    <div id="auth-error" class="auth-error"></div>
+    <div id="login-form">
+      <div class="form-field"><label>Email</label><input type="email" id="login-email" placeholder="you@example.com" value="demo@sketchflow.io"></div>
+      <div class="form-field"><label>Password</label><input type="password" id="login-pass" placeholder="••••••••" value="demo1234"></div>
+      <button class="btn primary" style="width:100%;justify-content:center;padding:11px;" onclick="doLogin()">Sign In →</button>
+      <div style="text-align:center;margin-top:12px;font-size:12px;color:var(--text3)">Demo: demo@sketchflow.io / demo1234</div>
+    </div>
+    <div id="register-form" style="display:none">
+      <div class="form-field"><label>Full Name</label><input type="text" id="reg-name" placeholder="Your Name"></div>
+      <div class="form-field"><label>Email</label><input type="email" id="reg-email" placeholder="you@example.com"></div>
+      <div class="form-field"><label>Password</label><input type="password" id="reg-pass" placeholder="min 8 characters"></div>
+      <button class="btn primary" style="width:100%;justify-content:center;padding:11px;" onclick="doRegister()">Create Account →</button>
+    </div>
+  </div>
+</div>
+
+<!-- EXPORT MODAL -->
+<div class="modal-overlay" id="export-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Export Board</div>
+      <button class="btn-icon" onclick="closeModal('export-modal')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="export-options">
+      <div class="export-opt selected" onclick="selectExport(this,'png')">
+        <div class="export-opt-icon">🖼️</div>
+        <div class="export-opt-label">PNG Image</div>
+        <div class="export-opt-sub">High quality bitmap</div>
+      </div>
+      <div class="export-opt" onclick="selectExport(this,'jpeg')">
+        <div class="export-opt-icon">📷</div>
+        <div class="export-opt-label">JPEG Image</div>
+        <div class="export-opt-sub">Compressed photo</div>
+      </div>
+      <div class="export-opt" onclick="selectExport(this,'svg')">
+        <div class="export-opt-icon">✳️</div>
+        <div class="export-opt-label">SVG Vector</div>
+        <div class="export-opt-sub">Scalable graphics</div>
+      </div>
+      <div class="export-opt" onclick="selectExport(this,'json')">
+        <div class="export-opt-icon">📄</div>
+        <div class="export-opt-label">JSON Data</div>
+        <div class="export-opt-sub">Save board state</div>
+      </div>
+    </div>
+    <div class="prop-group">
+      <div class="prop-label">Quality / Scale</div>
+      <div class="slider-row">
+        <span class="slider-label">Scale</span>
+        <input type="range" id="export-scale" min="1" max="4" value="2" step="0.5" oninput="document.getElementById('export-scale-val').textContent=this.value+'x'">
+        <span class="slider-val" id="export-scale-val">2x</span>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button class="btn" onclick="closeModal('export-modal')">Cancel</button>
+      <button class="btn primary" onclick="doExport()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Export
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- SHARE MODAL -->
+<div class="modal-overlay" id="share-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Share Board</div>
+      <button class="btn-icon" onclick="closeModal('share-modal')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="share-section">
+      <div class="prop-label">Share Link</div>
+      <div class="share-link-row">
+        <input class="share-link-input" id="share-link-val" readonly value="https://sketchflow.io/b/a7x9p3">
+        <button class="btn" onclick="copyShareLink()">Copy</button>
+      </div>
+    </div>
+    <div class="share-section">
+      <div class="prop-label">Invite via Email</div>
+      <div class="invite-row">
+        <input class="invite-input" id="invite-email" placeholder="colleague@company.com" type="email">
+        <select class="select" style="width:auto;flex-shrink:0;" id="invite-role">
+          <option>Editor</option>
+          <option>Viewer</option>
+          <option>Commenter</option>
+        </select>
+      </div>
+      <button class="btn primary" style="margin-top:8px;" onclick="sendInvite()">Send Invite</button>
+    </div>
+    <div class="share-section">
+      <div class="prop-label">Team Members</div>
+      <div id="team-list">
+        <div class="perm-row">
+          <div><div class="perm-name">You (demo@sketchflow.io)</div><div class="perm-role">Owner</div></div>
+          <span style="font-size:12px;color:var(--green);">✓ Owner</span>
+        </div>
+        <div class="perm-row">
+          <div><div class="perm-name">Priya Sharma</div><div class="perm-role">Editor</div></div>
+          <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+        </div>
+        <div class="perm-row">
+          <div><div class="perm-name">Rahul Verma</div><div class="perm-role">Viewer</div></div>
+          <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+        </div>
+      </div>
+    </div>
+    <div class="share-section">
+      <div class="prop-label">Public Access</div>
+      <div class="perm-row">
+        <div><div class="perm-name">Anyone with link</div><div class="perm-role">Can view</div></div>
+        <button class="toggle" id="public-toggle" onclick="this.classList.toggle('on')"></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOPBAR -->
+<div id="topbar">
+  <div class="logo">
+    <div class="logo-icon">✏️</div>
+    SketchFlow
+  </div>
+  <div class="sep"></div>
+  <input class="board-name" id="board-name" value="Untitled Board" title="Click to rename">
+  <div class="sep"></div>
+  <button class="btn-icon" title="Undo" onclick="undo()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9,14 4,9 9,4"/><path d="M20 20v-7a4 4 0 00-4-4H4"/></svg>
+  </button>
+  <button class="btn-icon" title="Redo" onclick="redo()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15,14 20,9 15,4"/><path d="M4 20v-7a4 4 0 014-4h12"/></svg>
+  </button>
+  <div class="spacer"></div>
+
+  <!-- Online users -->
+  <div class="users-row" id="users-row">
+    <div class="avatar" style="background:#5b7efa" title="You (Demo User)">D</div>
+    <div class="avatar" style="background:#a78bfa" title="Priya Sharma (Online)">P</div>
+    <div class="avatar" style="background:#3ecf8e" title="Rahul Verma (Online)">R</div>
+  </div>
+  <div class="sep"></div>
+
+  <button class="btn" onclick="openModal('share-modal')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+    Share
+  </button>
+  <button class="btn" onclick="openModal('export-modal')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    Export
+  </button>
+  <button class="btn-icon" title="Toggle dark canvas" onclick="toggleDarkCanvas()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+  </button>
+  <button class="btn-icon" title="Toggle panel" onclick="togglePanel()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+  </button>
+  <button class="btn danger" onclick="doLogout()">Sign Out</button>
+</div>
+
+<!-- MAIN -->
+<div id="main">
+
+  <!-- LEFT TOOLBAR -->
+  <div id="toolbar">
+    <button class="tool-btn active" id="tool-select" onclick="setTool('select')" title="Select">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4l7.07 17 2.51-7.39L21 11.07z"/></svg>
+      <span class="tool-tip">Select (V)</span>
+    </button>
+    <button class="tool-btn" id="tool-hand" onclick="setTool('hand')" title="Pan">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 11V6a2 2 0 00-2-2 2 2 0 00-2 2v1M14 10V4a2 2 0 00-2-2 2 2 0 00-2 2v2M10 10.5V6a2 2 0 00-2-2 2 2 0 00-2 2v8"/><path d="M18 11a2 2 0 114 0v3a8 8 0 01-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 012.83-2.82L7 15"/></svg>
+      <span class="tool-tip">Pan (H)</span>
+    </button>
+    <div class="tool-sep"></div>
+    <button class="tool-btn" id="tool-pen" onclick="setTool('pen')" title="Pen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+      <span class="tool-tip">Pen (P)</span>
+    </button>
+    <button class="tool-btn" id="tool-highlighter" onclick="setTool('highlighter')" title="Highlighter">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+      <span class="tool-tip">Highlighter (Y)</span>
+    </button>
+    <button class="tool-btn" id="tool-eraser" onclick="setTool('eraser')" title="Eraser">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 20H7L3 16l11-11 6 6-4.5 4.5"/><path d="M6.0 11l7 7"/></svg>
+      <span class="tool-tip">Eraser (E)</span>
+    </button>
+    <div class="tool-sep"></div>
+    <button class="tool-btn" id="tool-line" onclick="setTool('line')" title="Line">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="5" y1="19" x2="19" y2="5"/></svg>
+      <span class="tool-tip">Line (L)</span>
+    </button>
+    <button class="tool-btn" id="tool-arrow" onclick="setTool('arrow')" title="Arrow">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13,6 19,12 13,18"/></svg>
+      <span class="tool-tip">Arrow (A)</span>
+    </button>
+
+    <!-- Shapes toggle -->
+    <button class="tool-btn" id="tool-shapes" onclick="toggleShapesPopup(event)" title="Shapes">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><circle cx="17.5" cy="6.5" r="3.5"/><polygon points="3,21 11,21 7,14"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>
+      <span class="tool-tip">Shapes (S)</span>
+    </button>
+
+    <button class="tool-btn" id="tool-text" onclick="setTool('text')" title="Text">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="4,7 4,4 20,4 20,7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+      <span class="tool-tip">Text (T)</span>
+    </button>
+    <button class="tool-btn" id="tool-sticky" onclick="setTool('sticky')" title="Sticky Note">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14,2 14,8 20,8"/></svg>
+      <span class="tool-tip">Sticky Note (N)</span>
+    </button>
+    <button class="tool-btn" id="tool-comment" onclick="setTool('comment')" title="Comment Pin">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+      <span class="tool-tip">Comment (C)</span>
+    </button>
+
+    <div class="tool-sep"></div>
+    <button class="tool-btn" onclick="clearAll()" title="Clear All">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="3,6 5,6 21,6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+      <span class="tool-tip">Clear All</span>
+    </button>
+  </div>
+
+  <!-- SHAPES POPUP -->
+  <div class="popup" id="shapes-popup">
+    <button class="popup-btn active" onclick="selectShape('rect',this)" title="Rectangle">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/></svg>
+    </button>
+    <button class="popup-btn" onclick="selectShape('circle',this)" title="Circle">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/></svg>
+    </button>
+    <button class="popup-btn" onclick="selectShape('triangle',this)" title="Triangle">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12,3 21,21 3,21"/></svg>
+    </button>
+    <button class="popup-btn" onclick="selectShape('diamond',this)" title="Diamond">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12,2 22,12 12,22 2,12"/></svg>
+    </button>
+    <button class="popup-btn" onclick="selectShape('star',this)" title="Star">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12,2 15.09,8.26 22,9.27 17,14.14 18.18,21.02 12,17.77 5.82,21.02 7,14.14 2,9.27 8.91,8.26"/></svg>
+    </button>
+    <button class="popup-btn" onclick="selectShape('hexagon',this)" title="Hexagon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12,2 22,7 22,17 12,22 2,17 2,7"/></svg>
+    </button>
+  </div>
+
+  <!-- CANVAS AREA -->
+  <div id="canvas-wrap">
+    <canvas id="whiteboard"></canvas>
+    <div id="selection-box"></div>
+    <textarea id="text-editor" spellcheck="false"></textarea>
+    <div id="eraser-cursor"></div>
+    <!-- Comment pins injected here -->
+    <div id="comment-pins"></div>
+
+    <!-- Zoom Controls -->
+    <div id="zoom-controls">
+      <button class="zoom-btn" onclick="zoomOut()">−</button>
+      <div id="zoom-level">100%</div>
+      <button class="zoom-btn" onclick="zoomIn()">+</button>
+      <button class="zoom-btn" onclick="resetZoom()" title="Reset zoom" style="font-size:11px;">⌂</button>
+    </div>
+
+    <!-- Minimap -->
+    <div id="minimap">
+      <canvas id="minimap-canvas"></canvas>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div id="right-panel">
+    <div class="panel-tabs">
+      <div class="panel-tab active" onclick="switchPanel('properties')">Props</div>
+      <div class="panel-tab" onclick="switchPanel('comments')">Comments</div>
+      <div class="panel-tab" onclick="switchPanel('share')">Share</div>
+      <div class="panel-tab" onclick="switchPanel('history')">Log</div>
+    </div>
+
+    <!-- PROPERTIES -->
+    <div class="panel-content active" id="panel-properties">
+      <div class="prop-group">
+        <div class="prop-label">Stroke Color</div>
+        <div class="color-grid" id="stroke-colors"></div>
+      </div>
+      <div class="prop-group">
+        <div class="prop-label">Fill Color</div>
+        <div class="color-grid" id="fill-colors"></div>
+      </div>
+      <div class="prop-group">
+        <div class="prop-label">Stroke Width</div>
+        <div class="slider-row">
+          <span class="slider-label">Width</span>
+          <input type="range" id="stroke-width" min="1" max="40" value="3" oninput="updateStrokeWidth(this.value)">
+          <span class="slider-val" id="stroke-width-val">3px</span>
+        </div>
+      </div>
+      <div class="prop-group">
+        <div class="prop-label">Opacity</div>
+        <div class="slider-row">
+          <span class="slider-label">Opacity</span>
+          <input type="range" id="opacity-range" min="10" max="100" value="100" oninput="updateOpacity(this.value)">
+          <span class="slider-val" id="opacity-val">100%</span>
+        </div>
+      </div>
+      <div class="prop-group">
+        <div class="prop-label">Stroke Style</div>
+        <div class="stroke-styles">
+          <div class="stroke-style active" onclick="setStrokeStyle('solid',this)">
+            <svg viewBox="0 0 36 12"><line x1="2" y1="6" x2="34" y2="6" stroke="currentColor" stroke-width="2"/></svg>
+          </div>
+          <div class="stroke-style" onclick="setStrokeStyle('dashed',this)">
+            <svg viewBox="0 0 36 12"><line x1="2" y1="6" x2="34" y2="6" stroke="currentColor" stroke-width="2" stroke-dasharray="6 3"/></svg>
+          </div>
+          <div class="stroke-style" onclick="setStrokeStyle('dotted',this)">
+            <svg viewBox="0 0 36 12"><line x1="2" y1="6" x2="34" y2="6" stroke="currentColor" stroke-width="2" stroke-dasharray="2 4"/></svg>
+          </div>
+        </div>
+      </div>
+      <div class="prop-group">
+        <div class="prop-label">Font</div>
+        <select class="font-select" id="font-family" onchange="updateFontFamily(this.value)">
+          <option value="DM Sans">DM Sans</option>
+          <option value="Georgia">Georgia</option>
+          <option value="JetBrains Mono">JetBrains Mono</option>
+          <option value="Arial">Arial</option>
+          <option value="Times New Roman">Times New Roman</option>
+          <option value="Courier New">Courier New</option>
+        </select>
+        <div class="slider-row" style="margin-top:8px;">
+          <span class="slider-label">Size</span>
+          <input type="range" id="font-size" min="10" max="72" value="18" oninput="updateFontSize(this.value)">
+          <span class="slider-val" id="font-size-val">18px</span>
+        </div>
+        <div class="style-btns" style="margin-top:8px;">
+          <button class="style-btn" id="bold-btn" onclick="toggleTextStyle('bold',this)"><b>B</b></button>
+          <button class="style-btn" id="italic-btn" onclick="toggleTextStyle('italic',this)"><i>I</i></button>
+          <button class="style-btn" id="underline-btn" onclick="toggleTextStyle('underline',this)"><u>U</u></button>
+          <button class="style-btn" onclick="setTextAlign('left')">⬅</button>
+          <button class="style-btn" onclick="setTextAlign('center')">≡</button>
+          <button class="style-btn" onclick="setTextAlign('right')">➡</button>
+        </div>
+      </div>
+      <div class="prop-group">
+        <div class="prop-label">Background</div>
+        <div class="style-btns">
+          <button class="style-btn active" id="bg-none" onclick="setFillMode('none',this)">None</button>
+          <button class="style-btn" id="bg-solid" onclick="setFillMode('solid',this)">Solid</button>
+          <button class="style-btn" id="bg-semi" onclick="setFillMode('semi',this)">Semi</button>
+        </div>
+      </div>
+      <div class="prop-group">
+        <div class="prop-label">Eraser Size</div>
+        <div class="slider-row">
+          <span class="slider-label">Size</span>
+          <input type="range" id="eraser-size" min="10" max="80" value="20" oninput="updateEraserSize(this.value)">
+          <span class="slider-val" id="eraser-size-val">20px</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- COMMENTS -->
+    <div class="panel-content" id="panel-comments">
+      <div id="comments-list"></div>
+      <div class="prop-label" style="margin-top:8px;">Add Comment</div>
+      <div class="comment-input-row">
+        <textarea class="comment-input" id="new-comment-input" rows="2" placeholder="Type a comment…"></textarea>
+      </div>
+      <div class="comment-actions">
+        <button class="btn primary" style="font-size:12px;padding:5px 10px;" onclick="addComment()">Post</button>
+        <button class="btn" style="font-size:12px;padding:5px 10px;" onclick="setTool('comment')">Pin on Board</button>
+      </div>
+    </div>
+
+    <!-- SHARE (panel) -->
+    <div class="panel-content" id="panel-share">
+      <div class="prop-label">Board Link</div>
+      <div class="share-link-row" style="margin-bottom:16px;">
+        <input class="share-link-input" readonly value="https://sketchflow.io/b/a7x9p3">
+        <button class="btn" onclick="copyShareLink()">Copy</button>
+      </div>
+      <div class="prop-label">Quick Invite</div>
+      <div class="invite-row">
+        <input class="invite-input" placeholder="Email address" type="email" id="panel-invite-email">
+        <button class="btn primary" onclick="sendInvite()">→</button>
+      </div>
+      <div style="margin-top:20px;">
+        <div class="prop-label">Active Users</div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="avatar" style="background:#5b7efa;margin:0;width:26px;height:26px;font-size:10px;">D</div>
+            <div>
+              <div style="font-size:12px;font-weight:500;">You</div>
+              <div style="font-size:11px;color:var(--green);">● Online</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="avatar" style="background:#a78bfa;margin:0;width:26px;height:26px;font-size:10px;">P</div>
+            <div>
+              <div style="font-size:12px;font-weight:500;">Priya Sharma</div>
+              <div style="font-size:11px;color:var(--green);">● Editing</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="avatar" style="background:#3ecf8e;margin:0;width:26px;height:26px;font-size:10px;">R</div>
+            <div>
+              <div style="font-size:12px;font-weight:500;">Rahul Verma</div>
+              <div style="font-size:11px;color:var(--text3);">● Viewing</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="panel-content" id="panel-history">
+      <div id="history-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- STATUS BAR -->
+<div id="statusbar">
+  <span><div class="status-dot"></div> Connected</span>
+  <span id="cursor-pos">x: 0, y: 0</span>
+  <span id="elements-count">0 elements</span>
+  <span id="selected-info">Nothing selected</span>
+  <div style="flex:1;"></div>
+  <span id="autosave-status">Saved</span>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════
+const state = {
+  tool: 'select',
+  shape: 'rect',
+  strokeColor: '#1a1a2e',
+  fillColor: '#5b7efa',
+  fillMode: 'none',
+  strokeWidth: 3,
+  opacity: 1,
+  strokeStyle: 'solid',
+  fontSize: 18,
+  fontFamily: 'DM Sans',
+  textBold: false,
+  textItalic: false,
+  textUnderline: false,
+  textAlign: 'left',
+  eraserSize: 20,
+  darkCanvas: false,
+  loggedIn: false,
+  currentUser: null,
+};
+
+const COLORS = [
+  '#1a1a2e','#2d2d2d','#ffffff','#ef4444','#f97316',
+  '#eab308','#22c55e','#06b6d4','#3b82f6','#8b5cf6',
+  '#ec4899','#f43f5e','#6366f1','#14b8a6','#84cc16',
+  '#fbbf24',
+];
+
+let elements = [];
+let history = [];
+let historyIndex = -1;
+let selectedIds = [];
+let drawing = false;
+let currentEl = null;
+let startX, startY, lastX, lastY;
+let penPoints = [];
+let panStartX, panStartY, panOffsetX = 0, panOffsetY = 0;
+let isPanning = false;
+let zoom = 1;
+let commentCount = 0;
+let comments = [];
+let actionLog = [];
+let autosaveTimer;
+let exportFormat = 'png';
+
+// ═══════════════════════════════════════════
+// CANVAS SETUP
+// ═══════════════════════════════════════════
+const wrap = document.getElementById('canvas-wrap');
+const canvas = document.getElementById('whiteboard');
+const ctx = canvas.getContext('2d');
+const miniCanvas = document.getElementById('minimap-canvas');
+const miniCtx = miniCanvas.getContext('2d');
+const textEditor = document.getElementById('text-editor');
+const selBox = document.getElementById('selection-box');
+const eraserCursor = document.getElementById('eraser-cursor');
+
+function resizeCanvas() {
+  canvas.width = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+  miniCanvas.width = 140;
+  miniCanvas.height = 90;
+  render();
+}
+
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// ═══════════════════════════════════════════
+// AUTH
+// ═══════════════════════════════════════════
+const DEMO = { email: 'demo@sketchflow.io', password: 'demo1234', name: 'Demo User' };
+const users = [DEMO];
+
+function doLogin() {
+  const e = document.getElementById('login-email').value;
+  const p = document.getElementById('login-pass').value;
+  const u = users.find(u => u.email === e && u.password === p);
+  if (!u) { showAuthError('Invalid credentials. Try demo@sketchflow.io / demo1234'); return; }
+  loginSuccess(u);
+}
+
+function doRegister() {
+  const name = document.getElementById('reg-name').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const pass = document.getElementById('reg-pass').value;
+  if (!name || !email || !pass) { showAuthError('Please fill all fields.'); return; }
+  if (pass.length < 8) { showAuthError('Password must be at least 8 characters.'); return; }
+  if (users.find(u => u.email === email)) { showAuthError('Email already registered.'); return; }
+  const newUser = { email, password: pass, name };
+  users.push(newUser);
+  loginSuccess(newUser);
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById('auth-error');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function loginSuccess(user) {
+  state.loggedIn = true;
+  state.currentUser = user;
+  document.getElementById('auth-overlay').style.display = 'none';
+  logAction('Signed in as ' + user.name);
+  toast('Welcome, ' + user.name + '! 👋');
+  loadFromStorage();
+  addSampleElements();
+}
+
+function doLogout() {
+  saveToStorage();
+  state.loggedIn = false;
+  document.getElementById('auth-overlay').style.display = 'flex';
+  document.getElementById('auth-error').style.display = 'none';
+}
+
+function switchAuthTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach((t,i) => t.classList.toggle('active', (tab==='login'&&i===0)||(tab==='register'&&i===1)));
+  document.getElementById('login-form').style.display = tab === 'login' ? '' : 'none';
+  document.getElementById('register-form').style.display = tab === 'register' ? '' : 'none';
+  document.getElementById('auth-error').style.display = 'none';
+}
+
+// ═══════════════════════════════════════════
+// TOOLS
+// ═══════════════════════════════════════════
+function setTool(t) {
+  state.tool = t;
+  document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+  const btn = document.getElementById('tool-' + t);
+  if (btn) btn.classList.add('active');
+  canvas.className = 'tool-' + t;
+  if (t !== 'text') commitText();
+  document.getElementById('shapes-popup').classList.remove('open');
+  eraserCursor.style.display = t === 'eraser' ? 'block' : 'none';
+}
+
+function toggleShapesPopup(e) {
+  const popup = document.getElementById('shapes-popup');
+  const btn = document.getElementById('tool-shapes');
+  const rect = btn.getBoundingClientRect();
+  popup.style.left = (rect.right + 8) + 'px';
+  popup.style.top = rect.top + 'px';
+  popup.classList.toggle('open');
+  if (popup.classList.contains('open')) setTool('shapes');
+}
+
+function selectShape(shape, btn) {
+  state.shape = shape;
+  document.querySelectorAll('.popup-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  setTool('shapes');
+  document.getElementById('shapes-popup').classList.remove('open');
+  document.getElementById('tool-shapes').classList.add('active');
+}
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#shapes-popup') && !e.target.closest('#tool-shapes'))
+    document.getElementById('shapes-popup').classList.remove('open');
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  const map = { v:'select', h:'hand', p:'pen', y:'highlighter', e:'eraser', l:'line', a:'arrow', s:'shapes', t:'text', n:'sticky', c:'comment' };
+  if (map[e.key]) { setTool(map[e.key]); return; }
+  if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
+  if (e.ctrlKey || e.metaKey) {
+    if (e.key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+    if (e.key === 's') { e.preventDefault(); saveToStorage(); toast('Board saved ✓'); }
+    if (e.key === 'a') { e.preventDefault(); selectAll(); }
+  }
+  if (e.key === 'Escape') { selectedIds = []; commitText(); render(); updateStatus(); }
+});
+
+// ═══════════════════════════════════════════
+// CANVAS EVENTS
+// ═══════════════════════════════════════════
+function getPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  return {
+    x: (clientX - rect.left - panOffsetX) / zoom,
+    y: (clientY - rect.top - panOffsetY) / zoom,
+    rawX: clientX - rect.left,
+    rawY: clientY - rect.top
+  };
+}
+
+canvas.addEventListener('mousedown', onDown);
+canvas.addEventListener('mousemove', onMove);
+canvas.addEventListener('mouseup', onUp);
+canvas.addEventListener('touchstart', e => { e.preventDefault(); onDown(e); }, { passive: false });
+canvas.addEventListener('touchmove', e => { e.preventDefault(); onMove(e); }, { passive: false });
+canvas.addEventListener('touchend', e => { e.preventDefault(); onUp(e); });
+canvas.addEventListener('wheel', onWheel, { passive: false });
+canvas.addEventListener('dblclick', onDblClick);
+
+function onDown(e) {
+  const pos = getPos(e);
+  startX = pos.x; startY = pos.y;
+  lastX = pos.rawX; lastY = pos.rawY;
+
+  if (state.tool === 'hand') { isPanning = true; panStartX = lastX - panOffsetX; panStartY = lastY - panOffsetY; canvas.classList.add('panning'); return; }
+  if (state.tool === 'select') { handleSelectDown(pos); return; }
+  if (state.tool === 'eraser') { drawing = true; erase(pos); return; }
+  if (state.tool === 'comment') { placeComment(pos); return; }
+  if (state.tool === 'text') { openTextEditor(pos); return; }
+  if (state.tool === 'sticky') { addSticky(pos); return; }
+
+  drawing = true;
+  saveHistory();
+
+  if (state.tool === 'pen' || state.tool === 'highlighter') {
+    penPoints = [{ x: startX, y: startY }];
+    currentEl = createEl({ type: 'pen', points: penPoints, isHighlight: state.tool === 'highlighter' });
+    elements.push(currentEl);
+  } else {
+    currentEl = createEl({ type: state.tool === 'shapes' ? state.shape : state.tool, x: startX, y: startY, w: 0, h: 0 });
+    elements.push(currentEl);
+  }
+}
+
+function onMove(e) {
+  const pos = getPos(e);
+  document.getElementById('cursor-pos').textContent = `x: ${Math.round(pos.x)}, y: ${Math.round(pos.y)}`;
+
+  if (state.tool === 'eraser') {
+    eraserCursor.style.left = (e.clientX) + 'px';
+    eraserCursor.style.top = (e.clientY) + 'px';
+    eraserCursor.style.width = state.eraserSize + 'px';
+    eraserCursor.style.height = state.eraserSize + 'px';
+    if (drawing) erase(pos);
+    return;
+  }
+
+  if (isPanning) {
+    panOffsetX = (e.touches ? e.touches[0].clientX : e.clientX) - canvas.getBoundingClientRect().left - panStartX;
+    panOffsetY = (e.touches ? e.touches[0].clientY : e.clientY) - canvas.getBoundingClientRect().top - panStartY;
+    render();
+    return;
+  }
+
+  if (!drawing || !currentEl) return;
+
+  if (state.tool === 'pen' || state.tool === 'highlighter') {
+    penPoints.push({ x: pos.x, y: pos.y });
+    currentEl.points = [...penPoints];
+  } else {
+    let w = pos.x - startX, h = pos.y - startY;
+    if (e.shiftKey) { const s = Math.max(Math.abs(w), Math.abs(h)); w = w < 0 ? -s : s; h = h < 0 ? -s : s; }
+    currentEl.w = w;
+    currentEl.h = h;
+  }
+  render();
+}
+
+function onUp(e) {
+  if (isPanning) { isPanning = false; canvas.classList.remove('panning'); return; }
+  if (!drawing) return;
+  drawing = false;
+
+  if (currentEl) {
+    if ((state.tool === 'pen' || state.tool === 'highlighter') && penPoints.length < 2) {
+      elements.pop();
+    } else if (currentEl.w !== undefined && Math.abs(currentEl.w) < 2 && Math.abs(currentEl.h) < 2) {
+      elements.pop();
+    } else {
+      logAction('Drew ' + currentEl.type);
+    }
+  }
+  currentEl = null;
+  penPoints = [];
+  render();
+  updateStatus();
+  scheduleSave();
+}
+
+function onDblClick(e) {
+  if (state.tool === 'select') {
+    const pos = getPos(e);
+    const el = getElementAt(pos.x, pos.y);
+    if (el && el.type === 'text') {
+      openTextEditor({ x: el.x, y: el.y }, el);
+    }
+  }
+}
+
+function onWheel(e) {
+  e.preventDefault();
+  const delta = e.deltaY > 0 ? 0.9 : 1.1;
+  zoom = Math.min(5, Math.max(0.1, zoom * delta));
+  updateZoomDisplay();
+  render();
+}
+
+// ═══════════════════════════════════════════
+// ELEMENT FACTORY
+// ═══════════════════════════════════════════
+function createEl(overrides) {
+  return Object.assign({
+    id: Date.now() + Math.random(),
+    strokeColor: state.strokeColor,
+    fillColor: state.fillColor,
+    fillMode: state.fillMode,
+    strokeWidth: state.strokeWidth,
+    opacity: state.opacity,
+    strokeStyle: state.strokeStyle,
+    fontSize: state.fontSize,
+    fontFamily: state.fontFamily,
+    textBold: state.textBold,
+    textItalic: state.textItalic,
+    textUnderline: state.textUnderline,
+    textAlign: state.textAlign,
+  }, overrides);
+}
+
+// ═══════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════
+function render() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+  ctx.translate(panOffsetX, panOffsetY);
+  ctx.scale(zoom, zoom);
+
+  elements.forEach(el => drawElement(ctx, el));
+
+  // Draw selection handles
+  if (selectedIds.length > 0) {
+    const sel = elements.filter(e => selectedIds.includes(e.id));
+    sel.forEach(el => drawSelection(ctx, el));
+  }
+
+  ctx.restore();
+  renderMinimap();
+}
+
+function drawElement(c, el) {
+  c.save();
+  c.globalAlpha = el.opacity ?? 1;
+  c.strokeStyle = el.strokeColor;
+  c.lineWidth = el.strokeWidth;
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+
+  if (el.strokeStyle === 'dashed') c.setLineDash([el.strokeWidth * 3, el.strokeWidth * 2]);
+  else if (el.strokeStyle === 'dotted') c.setLineDash([el.strokeWidth, el.strokeWidth * 2.5]);
+  else c.setLineDash([]);
+
+  switch (el.type) {
+    case 'pen': drawPen(c, el); break;
+    case 'line': drawLine(c, el); break;
+    case 'arrow': drawArrow(c, el); break;
+    case 'rect': drawRect(c, el); break;
+    case 'circle': drawCircle(c, el); break;
+    case 'triangle': drawTriangle(c, el); break;
+    case 'diamond': drawDiamond(c, el); break;
+    case 'star': drawStar(c, el); break;
+    case 'hexagon': drawHexagon(c, el); break;
+    case 'text': drawText(c, el); break;
+    case 'sticky': drawSticky(c, el); break;
+  }
+  c.restore();
+}
+
+function getFill(c, el) {
+  if (el.fillMode === 'none') return 'transparent';
+  if (el.fillMode === 'semi') return el.fillColor + '40';
+  return el.fillColor;
+}
+
+function drawPen(c, el) {
+  if (!el.points || el.points.length < 2) return;
+  if (el.isHighlight) {
+    c.globalAlpha = 0.3;
+    c.strokeStyle = el.strokeColor;
+    c.lineWidth = el.strokeWidth * 5;
+    c.lineCap = 'square';
+  }
+  c.beginPath();
+  c.moveTo(el.points[0].x, el.points[0].y);
+  for (let i = 1; i < el.points.length - 1; i++) {
+    const mx = (el.points[i].x + el.points[i+1].x) / 2;
+    const my = (el.points[i].y + el.points[i+1].y) / 2;
+    c.quadraticCurveTo(el.points[i].x, el.points[i].y, mx, my);
+  }
+  c.lineTo(el.points[el.points.length-1].x, el.points[el.points.length-1].y);
+  c.stroke();
+}
+
+function drawLine(c, el) {
+  c.beginPath();
+  c.moveTo(el.x, el.y);
+  c.lineTo(el.x + el.w, el.y + el.h);
+  c.stroke();
+}
+
+function drawArrow(c, el) {
+  const ex = el.x + el.w, ey = el.y + el.h;
+  const angle = Math.atan2(el.h, el.w);
+  const len = 14 + el.strokeWidth * 1.5;
+  c.beginPath();
+  c.moveTo(el.x, el.y);
+  c.lineTo(ex, ey);
+  c.stroke();
+  c.save();
+  c.setLineDash([]);
+  c.fillStyle = el.strokeColor;
+  c.beginPath();
+  c.moveTo(ex, ey);
+  c.lineTo(ex - len * Math.cos(angle - 0.4), ey - len * Math.sin(angle - 0.4));
+  c.lineTo(ex - len * Math.cos(angle + 0.4), ey - len * Math.sin(angle + 0.4));
+  c.closePath();
+  c.fill();
+  c.restore();
+}
+
+function drawRect(c, el) {
+  let x = el.x, y = el.y, w = el.w, h = el.h;
+  if (w < 0) { x += w; w = -w; }
+  if (h < 0) { y += h; h = -h; }
+  c.fillStyle = getFill(c, el);
+  c.beginPath();
+  c.roundRect ? c.roundRect(x, y, w, h, 4) : c.rect(x, y, w, h);
+  c.fill();
+  c.stroke();
+}
+
+function drawCircle(c, el) {
+  const cx = el.x + el.w/2, cy = el.y + el.h/2;
+  const rx = Math.abs(el.w/2), ry = Math.abs(el.h/2);
+  c.fillStyle = getFill(c, el);
+  c.beginPath();
+  c.ellipse(cx, cy, rx || 1, ry || 1, 0, 0, Math.PI*2);
+  c.fill();
+  c.stroke();
+}
+
+function drawTriangle(c, el) {
+  let x = el.x, y = el.y, w = el.w, h = el.h;
+  c.fillStyle = getFill(c, el);
+  c.beginPath();
+  c.moveTo(x + w/2, y);
+  c.lineTo(x + w, y + h);
+  c.lineTo(x, y + h);
+  c.closePath();
+  c.fill();
+  c.stroke();
+}
+
+function drawDiamond(c, el) {
+  const cx = el.x + el.w/2, cy = el.y + el.h/2;
+  c.fillStyle = getFill(c, el);
+  c.beginPath();
+  c.moveTo(cx, el.y);
+  c.lineTo(el.x + el.w, cy);
+  c.lineTo(cx, el.y + el.h);
+  c.lineTo(el.x, cy);
+  c.closePath();
+  c.fill();
+  c.stroke();
+}
+
+function drawStar(c, el) {
+  const cx = el.x + el.w/2, cy = el.y + el.h/2;
+  const outerR = Math.min(Math.abs(el.w), Math.abs(el.h)) / 2;
+  const innerR = outerR * 0.4;
+  c.fillStyle = getFill(c, el);
+  c.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const angle = (i * Math.PI/5) - Math.PI/2;
+    const r = i % 2 === 0 ? outerR : innerR;
+    i === 0 ? c.moveTo(cx + r*Math.cos(angle), cy + r*Math.sin(angle))
+             : c.lineTo(cx + r*Math.cos(angle), cy + r*Math.sin(angle));
+  }
+  c.closePath();
+  c.fill();
+  c.stroke();
+}
+
+function drawHexagon(c, el) {
+  const cx = el.x + el.w/2, cy = el.y + el.h/2;
+  const r = Math.min(Math.abs(el.w), Math.abs(el.h)) / 2;
+  c.fillStyle = getFill(c, el);
+  c.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const angle = (i * Math.PI/3) - Math.PI/6;
+    i === 0 ? c.moveTo(cx + r*Math.cos(angle), cy + r*Math.sin(angle))
+             : c.lineTo(cx + r*Math.cos(angle), cy + r*Math.sin(angle));
+  }
+  c.closePath();
+  c.fill();
+  c.stroke();
+}
+
+function drawText(c, el) {
+  const style = (el.textItalic ? 'italic ' : '') + (el.textBold ? 'bold ' : '') + el.fontSize + 'px ' + el.fontFamily;
+  c.font = style;
+  c.fillStyle = el.strokeColor;
+  c.textAlign = el.textAlign || 'left';
+  const lines = (el.text || '').split('\n');
+  lines.forEach((line, i) => {
+    c.fillText(line, el.x, el.y + (i + 1) * el.fontSize);
+    if (el.textUnderline) {
+      const w = c.measureText(line).width;
+      c.beginPath();
+      c.moveTo(el.x, el.y + (i+1)*el.fontSize + 3);
+      c.lineTo(el.x + w, el.y + (i+1)*el.fontSize + 3);
+      c.stroke();
+    }
+  });
+}
+
+function drawSticky(c, el) {
+  let x = el.x, y = el.y, w = Math.max(el.w || 160, 80), h = Math.max(el.h || 120, 60);
+  if (w < 0) { x += w; w = -w; }
+  if (h < 0) { y += h; h = -h; }
+  const bg = el.stickyColor || '#fde68a';
+  c.fillStyle = bg;
+  c.shadowColor = 'rgba(0,0,0,0.15)';
+  c.shadowBlur = 8;
+  c.shadowOffsetY = 3;
+  c.fillRect(x, y, w, h);
+  c.shadowBlur = 0;
+  c.shadowOffsetY = 0;
+  c.fillStyle = 'rgba(0,0,0,0.06)';
+  c.fillRect(x, y, w, 6);
+  c.fillStyle = 'rgba(0,0,0,0.7)';
+  c.font = `13px ${el.fontFamily}`;
+  c.textAlign = 'left';
+  const lines = (el.text || 'Double-click to edit').split('\n');
+  lines.forEach((line, i) => c.fillText(line, x+10, y+24+i*16, w-20));
+}
+
+function drawSelection(c, el) {
+  const bounds = getBounds(el);
+  c.save();
+  c.strokeStyle = '#5b7efa';
+  c.lineWidth = 1.5 / zoom;
+  c.setLineDash([5/zoom, 3/zoom]);
+  c.strokeRect(bounds.x - 4/zoom, bounds.y - 4/zoom, bounds.w + 8/zoom, bounds.h + 8/zoom);
+  c.setLineDash([]);
+
+  const handles = getHandlePositions(bounds);
+  handles.forEach(h => {
+    c.fillStyle = '#fff';
+    c.strokeStyle = '#5b7efa';
+    c.lineWidth = 1.5/zoom;
+    c.fillRect(h.x - 4/zoom, h.y - 4/zoom, 8/zoom, 8/zoom);
+    c.strokeRect(h.x - 4/zoom, h.y - 4/zoom, 8/zoom, 8/zoom);
+  });
+  c.restore();
+}
+
+function getHandlePositions(bounds) {
+  const { x, y, w, h } = bounds;
+  return [
+    { x, y }, { x: x+w/2, y }, { x: x+w, y },
+    { x: x+w, y: y+h/2 }, { x: x+w, y: y+h },
+    { x: x+w/2, y: y+h }, { x, y: y+h }, { x, y: y+h/2 }
+  ];
+}
+
+function getBounds(el) {
+  if (el.type === 'pen') {
+    const xs = el.points.map(p => p.x), ys = el.points.map(p => p.y);
+    const x = Math.min(...xs), y = Math.min(...ys);
+    return { x, y, w: Math.max(...xs)-x, h: Math.max(...ys)-y };
+  }
+  let x = el.x, y = el.y, w = el.w || 100, h = el.h || 30;
+  if (el.type === 'text') { h = el.fontSize * ((el.text||'').split('\n').length + 0.5); w = 200; }
+  if (w < 0) { x += w; w = -w; }
+  if (h < 0) { y += h; h = -h; }
+  return { x, y, w, h };
+}
+
+function renderMinimap() {
+  const scale = 140 / canvas.width;
+  miniCtx.clearRect(0, 0, 140, 90);
+  miniCtx.fillStyle = state.darkCanvas ? '#1a1d25' : '#f5f4f0';
+  miniCtx.fillRect(0, 0, 140, 90);
+  miniCtx.save();
+  miniCtx.scale(scale * zoom, scale * zoom);
+  miniCtx.translate(panOffsetX/(zoom), panOffsetY/(zoom));
+  elements.forEach(el => { miniCtx.globalAlpha = 0.6; drawElement(miniCtx, el); });
+  miniCtx.restore();
+  // viewport indicator
+  miniCtx.strokeStyle = '#5b7efa';
+  miniCtx.lineWidth = 1.5;
+  miniCtx.strokeRect(
+    -panOffsetX * scale, -panOffsetY * scale,
+    canvas.width * scale / zoom, canvas.height * scale / zoom
+  );
+}
+
+// ═══════════════════════════════════════════
+// ERASE
+// ═══════════════════════════════════════════
+function erase(pos) {
+  const r = state.eraserSize / 2 / zoom;
+  elements = elements.filter(el => {
+    const b = getBounds(el);
+    return !(pos.x > b.x - r && pos.x < b.x + b.w + r && pos.y > b.y - r && pos.y < b.y + b.h + r);
+  });
+  render();
+  updateStatus();
+}
+
+// ═══════════════════════════════════════════
+// SELECT
+// ═══════════════════════════════════════════
+function handleSelectDown(pos) {
+  const el = getElementAt(pos.x, pos.y);
+  if (el) {
+    selectedIds = [el.id];
+  } else {
+    selectedIds = [];
+  }
+  render();
+  updateStatus();
+}
+
+function getElementAt(x, y) {
+  for (let i = elements.length - 1; i >= 0; i--) {
+    const el = elements[i];
+    const b = getBounds(el);
+    if (x >= b.x - 5 && x <= b.x + b.w + 5 && y >= b.y - 5 && y <= b.y + b.h + 5) return el;
+  }
+  return null;
+}
+
+function selectAll() {
+  selectedIds = elements.map(e => e.id);
+  render();
+  updateStatus();
+}
+
+function deleteSelected() {
+  if (selectedIds.length === 0) return;
+  saveHistory();
+  elements = elements.filter(e => !selectedIds.includes(e.id));
+  selectedIds = [];
+  render();
+  updateStatus();
+  scheduleSave();
+  logAction('Deleted ' + selectedIds.length + ' element(s)');
+}
+
+// ═══════════════════════════════════════════
+// TEXT
+// ═══════════════════════════════════════════
+let editingEl = null;
+
+function openTextEditor(pos, existingEl) {
+  if (editingEl) commitText();
+  editingEl = existingEl;
+
+  const screenX = pos.x * zoom + panOffsetX;
+  const screenY = pos.y * zoom + panOffsetY;
+
+  textEditor.style.display = 'block';
+  textEditor.style.left = screenX + 'px';
+  textEditor.style.top = screenY + 'px';
+  textEditor.style.fontSize = (state.fontSize * zoom) + 'px';
+  textEditor.style.fontFamily = state.fontFamily;
+  textEditor.style.fontWeight = state.textBold ? 'bold' : 'normal';
+  textEditor.style.fontStyle = state.textItalic ? 'italic' : 'normal';
+  textEditor.style.color = state.strokeColor;
+  textEditor.value = existingEl ? existingEl.text : '';
+  textEditor.focus();
+  textEditor._pos = pos;
+}
+
+function commitText() {
+  if (textEditor.style.display === 'none' || !textEditor.value.trim()) {
+    textEditor.style.display = 'none';
+    textEditor.value = '';
+    editingEl = null;
+    return;
+  }
+  saveHistory();
+  if (editingEl) {
+    editingEl.text = textEditor.value;
+  } else {
+    const el = createEl({ type: 'text', x: textEditor._pos.x, y: textEditor._pos.y, text: textEditor.value, w: 200, h: state.fontSize });
+    elements.push(el);
+    logAction('Added text');
+  }
+  textEditor.style.display = 'none';
+  textEditor.value = '';
+  editingEl = null;
+  render();
+  updateStatus();
+  scheduleSave();
+}
+
+textEditor.addEventListener('blur', () => setTimeout(commitText, 100));
+textEditor.addEventListener('keydown', (e) => { if (e.key === 'Escape') { textEditor.style.display = 'none'; textEditor.value = ''; editingEl = null; } });
+
+// ═══════════════════════════════════════════
+// STICKY NOTES
+// ═══════════════════════════════════════════
+const STICKY_COLORS = ['#fde68a','#bbf7d0','#bfdbfe','#fecaca','#e9d5ff','#fed7aa'];
+
+function addSticky(pos) {
+  saveHistory();
+  const el = createEl({
+    type: 'sticky',
+    x: pos.x,
+    y: pos.y,
+    w: 160,
+    h: 120,
+    text: 'Note',
+    stickyColor: STICKY_COLORS[Math.floor(Math.random()*STICKY_COLORS.length)],
+    fillMode: 'solid'
+  });
+  elements.push(el);
+  render();
+  updateStatus();
+  scheduleSave();
+  logAction('Added sticky note');
+}
+
+// ═══════════════════════════════════════════
+// COMMENTS
+// ═══════════════════════════════════════════
+const COMMENT_COLORS = ['#5b7efa','#a78bfa','#3ecf8e','#f77f4e','#f45b5b','#fbbf24'];
+
+function placeComment(pos) {
+  const text = prompt('Enter comment:');
+  if (!text) return;
+  commentCount++;
+  const color = COMMENT_COLORS[(commentCount-1) % COMMENT_COLORS.length];
+  const comment = {
+    id: Date.now(),
+    x: pos.x,
+    y: pos.y,
+    text,
+    color,
+    author: state.currentUser ? state.currentUser.name : 'Anonymous',
+    time: new Date().toLocaleTimeString()
+  };
+  comments.push(comment);
+  renderCommentPin(comment);
+  addCommentToPanel(comment);
+  logAction('Added comment pin');
+}
+
+function renderCommentPin(c) {
+  const pin = document.createElement('div');
+  pin.className = 'comment-pin';
+  pin.style.background = c.color;
+  pin.style.left = (c.x * zoom + panOffsetX - 14) + 'px';
+  pin.style.top = (c.y * zoom + panOffsetY - 14) + 'px';
+  pin.innerHTML = '<span>' + commentCount + '</span>';
+  pin.title = c.author + ': ' + c.text;
+  pin.addEventListener('click', () => toast(c.author + ': ' + c.text));
+  document.getElementById('comment-pins').appendChild(pin);
+}
+
+function addCommentToPanel(c) {
+  const list = document.getElementById('comments-list');
+  const initials = c.author.split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2);
+  const div = document.createElement('div');
+  div.className = 'comment-item';
+  div.id = 'comment-' + c.id;
+  div.innerHTML = `
+    <div class="comment-header">
+      <div class="comment-avatar" style="background:${c.color}">${initials}</div>
+      <div class="comment-meta">
+        <div class="comment-name">${c.author}</div>
+        <div class="comment-time">${c.time}</div>
+      </div>
+    </div>
+    <div class="comment-text">${c.text}</div>
+    <div class="comment-actions">
+      <span class="comment-del" onclick="deleteComment(${c.id}, this)">Delete</span>
+    </div>`;
+  list.appendChild(div);
+}
+
+function deleteComment(id, btn) {
+  comments = comments.filter(c => c.id !== id);
+  document.getElementById('comment-' + id)?.remove();
+}
+
+function addComment() {
+  const input = document.getElementById('new-comment-input');
+  const text = input.value.trim();
+  if (!text) return;
+  commentCount++;
+  const color = COMMENT_COLORS[(commentCount-1) % COMMENT_COLORS.length];
+  const comment = {
+    id: Date.now(),
+    x: 100, y: 100,
+    text,
+    color,
+    author: state.currentUser ? state.currentUser.name : 'You',
+    time: new Date().toLocaleTimeString()
+  };
+  comments.push(comment);
+  addCommentToPanel(comment);
+  input.value = '';
+  toast('Comment posted ✓');
+  logAction('Added comment');
+}
+
+// ═══════════════════════════════════════════
+// PROPERTIES
+// ═══════════════════════════════════════════
+function buildColorPickers() {
+  ['stroke-colors','fill-colors'].forEach(id => {
+    const grid = document.getElementById(id);
+    const isStroke = id === 'stroke-colors';
+    COLORS.forEach(c => {
+      const dot = document.createElement('div');
+      dot.className = 'color-dot' + (isStroke && c === state.strokeColor ? ' selected' : '') + (!isStroke && c === state.fillColor ? ' selected' : '');
+      dot.style.background = c;
+      dot.onclick = () => {
+        grid.querySelectorAll('.color-dot').forEach(d => d.classList.remove('selected'));
+        dot.classList.add('selected');
+        if (isStroke) state.strokeColor = c;
+        else state.fillColor = c;
+        if (selectedIds.length > 0) {
+          elements.filter(e => selectedIds.includes(e.id)).forEach(e => {
+            if (isStroke) e.strokeColor = c;
+            else { e.fillColor = c; if(e.fillMode==='none') e.fillMode='solid'; }
+          });
+          render();
+        }
+      };
+      grid.appendChild(dot);
+    });
+    // custom color
+    const custom = document.createElement('input');
+    custom.type = 'color';
+    custom.style.cssText = 'width:100%;aspect-ratio:1;border-radius:50%;border:2px dashed rgba(255,255,255,0.3);cursor:pointer;padding:0;background:transparent;';
+    custom.onchange = (e) => {
+      const c = e.target.value;
+      if (isStroke) state.strokeColor = c;
+      else state.fillColor = c;
+    };
+    grid.appendChild(custom);
+  });
+}
+
+function updateStrokeWidth(v) {
+  state.strokeWidth = +v;
+  document.getElementById('stroke-width-val').textContent = v + 'px';
+  applyToSelected(e => e.strokeWidth = +v);
+}
+
+function updateOpacity(v) {
+  state.opacity = v / 100;
+  document.getElementById('opacity-val').textContent = v + '%';
+  applyToSelected(e => e.opacity = v / 100);
+}
+
+function setStrokeStyle(s, btn) {
+  state.strokeStyle = s;
+  document.querySelectorAll('.stroke-style').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  applyToSelected(e => e.strokeStyle = s);
+}
+
+function updateFontFamily(v) {
+  state.fontFamily = v;
+  applyToSelected(e => e.fontFamily = v);
+}
+
+function updateFontSize(v) {
+  state.fontSize = +v;
+  document.getElementById('font-size-val').textContent = v + 'px';
+  applyToSelected(e => e.fontSize = +v);
+}
+
+function toggleTextStyle(s, btn) {
+  state['text' + s.charAt(0).toUpperCase() + s.slice(1)] = !state['text' + s.charAt(0).toUpperCase() + s.slice(1)];
+  btn.classList.toggle('active');
+  applyToSelected(e => e['text' + s.charAt(0).toUpperCase() + s.slice(1)] = state['text' + s.charAt(0).toUpperCase() + s.slice(1)]);
+}
+
+function setTextAlign(a) {
+  state.textAlign = a;
+  applyToSelected(e => e.textAlign = a);
+}
+
+function setFillMode(m, btn) {
+  state.fillMode = m;
+  document.querySelectorAll('[id^=bg-]').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  applyToSelected(e => e.fillMode = m);
+}
+
+function updateEraserSize(v) {
+  state.eraserSize = +v;
+  document.getElementById('eraser-size-val').textContent = v + 'px';
+  eraserCursor.style.width = v + 'px';
+  eraserCursor.style.height = v + 'px';
+}
+
+function applyToSelected(fn) {
+  if (selectedIds.length > 0) {
+    elements.filter(e => selectedIds.includes(e.id)).forEach(fn);
+    render();
+    scheduleSave();
+  }
+}
+
+// ═══════════════════════════════════════════
+// ZOOM & PAN
+// ═══════════════════════════════════════════
+function zoomIn() { zoom = Math.min(5, zoom * 1.2); updateZoomDisplay(); render(); }
+function zoomOut() { zoom = Math.max(0.1, zoom / 1.2); updateZoomDisplay(); render(); }
+function resetZoom() { zoom = 1; panOffsetX = 0; panOffsetY = 0; updateZoomDisplay(); render(); }
+function updateZoomDisplay() { document.getElementById('zoom-level').textContent = Math.round(zoom*100) + '%'; }
+
+// ═══════════════════════════════════════════
+// HISTORY (undo/redo)
+// ═══════════════════════════════════════════
+function saveHistory() {
+  history = history.slice(0, historyIndex + 1);
+  history.push(JSON.parse(JSON.stringify(elements)));
+  historyIndex++;
+  if (history.length > 50) { history.shift(); historyIndex--; }
+}
+
+function undo() {
+  if (historyIndex <= 0) { toast('Nothing to undo'); return; }
+  historyIndex--;
+  elements = JSON.parse(JSON.stringify(history[historyIndex]));
+  selectedIds = [];
+  render();
+  updateStatus();
+  logAction('Undo');
+}
+
+function redo() {
+  if (historyIndex >= history.length - 1) { toast('Nothing to redo'); return; }
+  historyIndex++;
+  elements = JSON.parse(JSON.stringify(history[historyIndex]));
+  selectedIds = [];
+  render();
+  updateStatus();
+  logAction('Redo');
+}
+
+// ═══════════════════════════════════════════
+// CLEAR
+// ═══════════════════════════════════════════
+function clearAll() {
+  if (!confirm('Clear the entire board? This cannot be undone.')) return;
+  saveHistory();
+  elements = [];
+  selectedIds = [];
+  render();
+  updateStatus();
+  toast('Board cleared');
+  logAction('Cleared board');
+}
+
+// ═══════════════════════════════════════════
+// STATUS
+// ═══════════════════════════════════════════
+function updateStatus() {
+  document.getElementById('elements-count').textContent = elements.length + ' element' + (elements.length !== 1 ? 's' : '');
+  document.getElementById('selected-info').textContent = selectedIds.length > 0 ? selectedIds.length + ' selected' : 'Nothing selected';
+}
+
+// ═══════════════════════════════════════════
+// EXPORT
+// ═══════════════════════════════════════════
+function selectExport(el, fmt) {
+  document.querySelectorAll('.export-opt').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  exportFormat = fmt;
+}
+
+function doExport() {
+  const scale = +document.getElementById('export-scale').value;
+  closeModal('export-modal');
+
+  if (exportFormat === 'json') {
+    const data = JSON.stringify({ elements, comments, meta: { boardName: document.getElementById('board-name').value } }, null, 2);
+    downloadBlob(new Blob([data], { type: 'application/json' }), 'sketchflow-board.json');
+    toast('Exported as JSON ✓');
+    return;
+  }
+
+  if (exportFormat === 'svg') {
+    const svgEls = elements.map(el => {
+      if (el.type === 'pen' && el.points) {
+        const d = 'M ' + el.points.map(p => `${p.x},${p.y}`).join(' L ');
+        return `<path d="${d}" fill="none" stroke="${el.strokeColor}" stroke-width="${el.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" opacity="${el.opacity}"/>`;
+      }
+      if (el.type === 'rect') return `<rect x="${Math.min(el.x,el.x+el.w)}" y="${Math.min(el.y,el.y+el.h)}" width="${Math.abs(el.w)}" height="${Math.abs(el.h)}" fill="${el.fillMode!=='none'?el.fillColor:'none'}" stroke="${el.strokeColor}" stroke-width="${el.strokeWidth}" opacity="${el.opacity}"/>`;
+      if (el.type === 'text') return `<text x="${el.x}" y="${el.y+el.fontSize}" font-family="${el.fontFamily}" font-size="${el.fontSize}" fill="${el.strokeColor}" opacity="${el.opacity}">${el.text||''}</text>`;
+      return '';
+    }).join('\n');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}">\n${svgEls}\n</svg>`;
+    downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), 'sketchflow-board.svg');
+    toast('Exported as SVG ✓');
+    return;
+  }
+
+  const offscreen = document.createElement('canvas');
+  offscreen.width = canvas.width * scale;
+  offscreen.height = canvas.height * scale;
+  const oc = offscreen.getContext('2d');
+  oc.scale(scale, scale);
+  oc.fillStyle = state.darkCanvas ? '#1a1d25' : '#f5f4f0';
+  oc.fillRect(0, 0, canvas.width, canvas.height);
+  oc.translate(panOffsetX, panOffsetY);
+  oc.scale(zoom, zoom);
+  elements.forEach(el => drawElement(oc, el));
+
+  const mime = exportFormat === 'jpeg' ? 'image/jpeg' : 'image/png';
+  const ext = exportFormat;
+  offscreen.toBlob(blob => {
+    downloadBlob(blob, `sketchflow-board.${ext}`);
+    toast('Exported as ' + ext.toUpperCase() + ' ✓');
+  }, mime, 0.95);
+}
+
+function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ═══════════════════════════════════════════
+// SHARE
+// ═══════════════════════════════════════════
+function copyShareLink() {
+  navigator.clipboard.writeText('https://sketchflow.io/b/a7x9p3').then(() => toast('Link copied to clipboard ✓'));
+}
+
+function sendInvite() {
+  const email = document.getElementById('invite-email')?.value || document.getElementById('panel-invite-email')?.value;
+  if (!email) { toast('Enter an email address'); return; }
+  toast('Invite sent to ' + email + ' ✓');
+  const role = document.getElementById('invite-role')?.value || 'Editor';
+  const list = document.getElementById('team-list');
+  const initials = email.split('@')[0].slice(0,2).toUpperCase();
+  const row = document.createElement('div');
+  row.className = 'perm-row';
+  row.innerHTML = `<div><div class="perm-name">${email}</div><div class="perm-role">${role} · Invited</div></div><button class="toggle" onclick="this.classList.toggle('on')"></button>`;
+  list.appendChild(row);
+  logAction('Invited ' + email);
+}
+
+// ═══════════════════════════════════════════
+// MODALS
+// ═══════════════════════════════════════════
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }));
+
+// ═══════════════════════════════════════════
+// PANELS
+// ═══════════════════════════════════════════
+function switchPanel(name) {
+  document.querySelectorAll('.panel-tab').forEach((t,i) => {
+    const names = ['properties','comments','share','history'];
+    t.classList.toggle('active', names[i] === name);
+  });
+  document.querySelectorAll('.panel-content').forEach(c => c.classList.remove('active'));
+  document.getElementById('panel-' + name)?.classList.add('active');
+}
+
+function togglePanel() {
+  document.getElementById('right-panel').classList.toggle('collapsed');
+}
+
+// ═══════════════════════════════════════════
+// CANVAS THEME
+// ═══════════════════════════════════════════
+function toggleDarkCanvas() {
+  state.darkCanvas = !state.darkCanvas;
+  document.getElementById('canvas-wrap').classList.toggle('dark-canvas', state.darkCanvas);
+}
+
+// ═══════════════════════════════════════════
+// HISTORY LOG
+// ═══════════════════════════════════════════
+function logAction(desc) {
+  const time = new Date().toLocaleTimeString();
+  actionLog.unshift({ desc, time });
+  if (actionLog.length > 50) actionLog.pop();
+  refreshHistoryPanel();
+}
+
+function refreshHistoryPanel() {
+  const list = document.getElementById('history-list');
+  list.innerHTML = actionLog.slice(0,20).map(a => `
+    <div class="history-item">
+      <div class="history-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
+      </div>
+      <div>
+        <div class="history-desc">${a.desc}</div>
+        <div class="history-time">${a.time}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════
+// AUTOSAVE & STORAGE
+// ═══════════════════════════════════════════
+function scheduleSave() {
+  clearTimeout(autosaveTimer);
+  document.getElementById('autosave-status').textContent = 'Saving…';
+  autosaveTimer = setTimeout(() => { saveToStorage(); document.getElementById('autosave-status').textContent = 'Saved'; }, 1500);
+}
+
+function saveToStorage() {
+  try {
+    localStorage.setItem('sketchflow_board', JSON.stringify({ elements, comments }));
+    localStorage.setItem('sketchflow_name', document.getElementById('board-name').value);
+  } catch(e) {}
+}
+
+function loadFromStorage() {
+  try {
+    const data = localStorage.getItem('sketchflow_board');
+    if (data) {
+      const parsed = JSON.parse(data);
+      elements = parsed.elements || [];
+      comments = parsed.comments || [];
+      comments.forEach(c => addCommentToPanel(c));
+    }
+    const name = localStorage.getItem('sketchflow_name');
+    if (name) document.getElementById('board-name').value = name;
+  } catch(e) {}
+  saveHistory();
+  render();
+  updateStatus();
+}
+
+// ═══════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// ═══════════════════════════════════════════
+// SAMPLE ELEMENTS
+// ═══════════════════════════════════════════
+function addSampleElements() {
+  if (elements.length > 0) return;
+  elements = [
+    { id:1, type:'text', x:60, y:30, text:'Welcome to SketchFlow ✏️', strokeColor:'#1a1a2e', fillColor:'#5b7efa', fillMode:'none', strokeWidth:2, opacity:1, strokeStyle:'solid', fontSize:26, fontFamily:'DM Sans', textBold:true, textItalic:false, textUnderline:false, textAlign:'left' },
+    { id:2, type:'text', x:60, y:80, text:'Use tools on the left • Properties on the right • Shortcuts: V H P E T S', strokeColor:'#555', fillMode:'none', strokeWidth:1, opacity:1, strokeStyle:'solid', fontSize:13, fontFamily:'DM Sans', textBold:false, textItalic:false, textUnderline:false, textAlign:'left' },
+    { id:3, type:'rect', x:60, y:130, w:160, h:100, strokeColor:'#5b7efa', fillColor:'#5b7efa', fillMode:'semi', strokeWidth:2, opacity:1, strokeStyle:'solid' },
+    { id:4, type:'circle', x:240, y:130, w:100, h:100, strokeColor:'#3ecf8e', fillColor:'#3ecf8e', fillMode:'semi', strokeWidth:2, opacity:1, strokeStyle:'solid' },
+    { id:5, type:'diamond', x:360, y:130, w:120, h:100, strokeColor:'#a78bfa', fillColor:'#a78bfa', fillMode:'semi', strokeWidth:2, opacity:1, strokeStyle:'solid' },
+    { id:6, type:'sticky', x:60, y:260, w:155, h:110, text:'Sticky notes!\nDouble-click to edit', strokeColor:'#888', fillMode:'solid', fillColor:'#fde68a', strokeWidth:1, opacity:1, strokeStyle:'solid', fontSize:13, fontFamily:'DM Sans', stickyColor:'#fde68a' },
+    { id:7, type:'sticky', x:230, y:260, w:155, h:110, text:'Collaborate with\nyour team in real time', strokeColor:'#888', fillMode:'solid', fillColor:'#bbf7d0', strokeWidth:1, opacity:1, strokeStyle:'solid', fontSize:13, fontFamily:'DM Sans', stickyColor:'#bbf7d0' },
+    { id:8, type:'arrow', x:60, y:410, w:440, h:0, strokeColor:'#5b7efa', fillColor:'#5b7efa', fillMode:'none', strokeWidth:3, opacity:1, strokeStyle:'solid' },
+  ];
+  saveHistory();
+  render();
+  updateStatus();
+}
+
+// ═══════════════════════════════════════════
+// BOARD NAME
+// ═══════════════════════════════════════════
+document.getElementById('board-name').addEventListener('change', scheduleSave);
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+buildColorPickers();
+logAction('Board opened');
+logAction('Session started');
+</script>
+</body>
+</html>
